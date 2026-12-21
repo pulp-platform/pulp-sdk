@@ -44,7 +44,12 @@
 #define __PACKU4(x, y, z, t)		__builtin_pulp_pack4((unsigned char) (x), (unsigned char) (y), (unsigned char) (z), (unsigned char) (t))
 
 /* Max */
+/* Generic form from builtins_v2_emu.h. */
+#ifndef PULP_NO_MINMAX
 #define __MAX(a, b)         __builtin_pulp_maxsi((a), (b))
+#else
+#define __MAX(x, y) ((x)>(y)?(x):(y))
+#endif
 
 #define __MAX2(x, y) 		__builtin_pulp_max2((x), (y))
 #define __MAX4(x, y) 		__builtin_pulp_max4((x), (y))
@@ -58,6 +63,21 @@
 
 #define __MINU2(x, y) 		__builtin_pulp_minu2((x), (y))
 #define __MINU4(x, y) 		__builtin_pulp_minu4((x), (y))
+
+/* Packed 16-bit float (Xfvec): two float16 (v2h) or two float16alt (v2ah) in one register. pulp-gcc has no
+ * builtin for the vector min/max, only the instruction; __FMIN2/__FMAX2 pick the form from the operand type. */
+typedef float16    v2h  __attribute__((vector_size (4)));
+typedef float16alt v2ah __attribute__((vector_size (4)));
+static inline v2h  __vfmin2_h (v2h a, v2h b)   { v2h r;  __asm__ ("vfmin.h %0, %1, %2"  : "=r"(r) : "r"(a), "r"(b)); return r; }
+static inline v2ah __vfmin2_ah(v2ah a, v2ah b) { v2ah r; __asm__ ("vfmin.ah %0, %1, %2" : "=r"(r) : "r"(a), "r"(b)); return r; }
+static inline v2h  __vfmax2_h (v2h a, v2h b)   { v2h r;  __asm__ ("vfmax.h %0, %1, %2"  : "=r"(r) : "r"(a), "r"(b)); return r; }
+static inline v2ah __vfmax2_ah(v2ah a, v2ah b) { v2ah r; __asm__ ("vfmax.ah %0, %1, %2" : "=r"(r) : "r"(a), "r"(b)); return r; }
+#define __FMIN2(x, y) 		_Generic((x), v2h: __vfmin2_h, v2ah: __vfmin2_ah)((x), (y))
+#define __FMAX2(x, y) 		_Generic((x), v2h: __vfmax2_h, v2ah: __vfmax2_ah)((x), (y))
+
+/* Lane shuffle of two packed 16-bit vectors: lanes i, j (0..3) of the concatenation {y, x}; gcc has no
+ * __builtin_shufflevector, its __builtin_shuffle takes the lane indices as a vector mask */
+#define __VSHUFFLE2(x, y, i, j) 	__builtin_shuffle((x), (y), (v2s){(i), (j)})
 
 /* Clip */
 #define __CLIP(x, precision) 	__builtin_pulp_clip((x), -(1<<(precision)), (1<<precision)-1)
@@ -183,7 +203,7 @@
 #define __SUMDOTPUSSC4(x, y, z)    	__builtin_pulp_sdotuspsc4((x), (y), (z))
 
 #ifdef ARCHI_CORE_HAS_CPLX
- 
+
 /* Complex Multiplication, Q15x15 into Q15, with optional post scaling by 1 or 2 */
 #define __CPLXMULS(x, y)		__builtin_pulp_cplxmuls((x), (y))
 #define __CPLXMULSDIV2(x, y)		__builtin_pulp_cplxmulsdiv2((x), (y))
